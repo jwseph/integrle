@@ -23,20 +23,24 @@
   <!-- <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script> -->
   <!-- <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/js/bootstrap.min.js"></script> -->
   <style>
+    html,
     body {
+      height: 100%;
       margin: 0;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
     }
 
     #calculator {
       width: 100%;
-      height: 70vh;
+      flex: 1;
+      min-height: 0;
     }
 
     @media (max-width: 768px) {
-      #calculator {
-        height: 68vh;
-      }
-
       #integrand {
         font-size: 0.8rem;
       }
@@ -686,13 +690,13 @@
 
     let fResults = [], gResults = [];
 
-    let f = calculator.HelperExpression({ latex: 'f([-50,-49.9...50])' });
+    let f = calculator.HelperExpression({ latex: 'f([-10,-9.9...10])' });
     f.observe('listValue', function () {
       fResults = f.listValue || [];
       checkEquivalency();
     });
 
-    let g = calculator.HelperExpression({ latex: 'g([-50,-49.9...50])' });
+    let g = calculator.HelperExpression({ latex: 'g([-10,-9.9...10])' });
     g.observe('listValue', function () {
       gResults = g.listValue || [];
       checkEquivalency();
@@ -762,7 +766,7 @@
         if (!isFinite(x) || !isFinite(y)) continue;
         if (Math.min(x, y) < Number.MIN_SAFE_INTEGER / 4) continue;
         if (Math.max(x, y) > Number.MAX_SAFE_INTEGER / 4) continue;
-        if (Math.abs(x - y) > 0.0001 * Math.min(Math.abs(x), Math.abs(y))) {
+        if (Math.abs(x - y) > 0.0001 * Math.min(Math.abs(x), Math.abs(y)) + 1e-7) {
           console.log(x, y);
           res = false;
           break;
