@@ -4,13 +4,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Integrle</title>
-  <meta property="og:title" content="Integrle" />
+  <meta name="google-site-verification" content="i2XvqHZH0JXVWudAKgp4goeA6Edv3XGsmIIR0sGd2Mw" />
+  <title>Integrle - Integral Wordle</title>
+  <meta name="description" content="Integrle - Integral Wordle: solve a new calculus integral every day and check your antiderivative in Desmos." />
+  <link rel="canonical" href="https://integrle.pages.dev/" />
+  <meta property="og:title" content="Integrle - Integral Wordle" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://integrle.pages.dev/" />
   <meta property="og:image" content="https://integrle.pages.dev/favicon.png" />
   <meta property="og:description" content="An integral a day keeps the doctor away" />
   <link rel="icon" type="image/x-icon" href="./favicon.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Integrle - Integral Wordle",
+    "alternateName": "Integrle",
+    "url": "https://integrle.pages.dev/",
+    "description": "Solve a new calculus integral every day and check your antiderivative in Desmos.",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Any"
+  }
+  </script>
 
   <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
@@ -44,6 +59,34 @@
       #integrand {
         font-size: 0.8rem;
       }
+    }
+
+    body.dark-theme {
+      background-color: #121212;
+      color: #e8e8e8;
+    }
+
+    body.dark-theme .navbar {
+      background-color: #1a1a1a;
+      border-color: #333 !important;
+    }
+
+    body.dark-theme .modal-content {
+      background-color: #1e1e1e;
+      color: #e8e8e8;
+      border-color: #333;
+    }
+
+    body.dark-theme .modal-header {
+      border-bottom-color: #333;
+    }
+
+    body.dark-theme .close {
+      color: #e8e8e8;
+    }
+
+    body.dark-theme .text-muted {
+      color: #aaa !important;
     }
   </style>
 </head>
@@ -147,8 +190,8 @@
               <div class="modal-body" id='settingsContent'>
 
                 <div class="custom-control custom-switch">
-                  <input type="checkbox" class="custom-control-input" id="darkThemeSwitch" disabled>
-                  <label class="custom-control-label" for="darkThemeSwitch">Dark theme (to be implemented)</label>
+                  <input type="checkbox" class="custom-control-input" id="darkThemeSwitch">
+                  <label class="custom-control-label" for="darkThemeSwitch">Dark theme</label>
                 </div>
 
                 <br>
@@ -707,6 +750,7 @@
       }
       equivalent = false;
       calculator.setBlank();
+      calculator.updateSettings({ invertedColors: localStorage.getItem('darkTheme') === 'true' });
       const saved = getExpressionsForDay(day);
       if (saved) {
         calculator.setExpressions(saved);
@@ -841,11 +885,17 @@
       $('#howToPlayModalScrollable').modal('show')
     );
 
+    function applyDarkTheme(isDark) {
+      $('body').toggleClass('dark-theme', isDark);
+      $('#darkThemeSwitch').prop('checked', isDark);
+      calculator.updateSettings({ invertedColors: isDark });
+    }
+
     $('#darkThemeSwitch').on('change', function () {
       localStorage.setItem('darkTheme', this.checked);
-      $('html').attr('data-bs-theme', this.checked ? 'dark' : 'light');
+      applyDarkTheme(this.checked);
     });
-    $('#darkThemeSwitch').val(localStorage.getItem('darkTheme') === 'true');
+    applyDarkTheme(localStorage.getItem('darkTheme') === 'true');
 
 
   </script>
