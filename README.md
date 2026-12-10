@@ -2,7 +2,7 @@
 
 **Play now:** [https://integrle.pages.dev/](https://integrle.pages.dev/)
 
-Integrle is a free daily integral Wordle-style calculus puzzle.
+Integrle - Integral Wordle is a free daily calculus puzzle.
 Every day features a new indefinite integral to solve, with instant verification powered by Desmos.
 
 ## How to Play
