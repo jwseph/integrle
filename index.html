@@ -88,6 +88,10 @@
     body.dark-theme .text-muted {
       color: #aaa !important;
     }
+
+    body.dark-theme #calculator {
+      filter: invert(0.9) hue-rotate(180deg) brightness(0.95) contrast(1.08) saturate(1.15);
+    }
   </style>
 </head>
 
@@ -750,7 +754,6 @@
       }
       equivalent = false;
       calculator.setBlank();
-      calculator.updateSettings({ invertedColors: localStorage.getItem('darkTheme') === 'true' });
       const saved = getExpressionsForDay(day);
       if (saved) {
         calculator.setExpressions(saved);
@@ -888,7 +891,6 @@
     function applyDarkTheme(isDark) {
       $('body').toggleClass('dark-theme', isDark);
       $('#darkThemeSwitch').prop('checked', isDark);
-      calculator.updateSettings({ invertedColors: isDark });
     }
 
     $('#darkThemeSwitch').on('change', function () {
