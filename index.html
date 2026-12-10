@@ -73,6 +73,11 @@
       border-color: #333 !important;
     }
 
+    html.dark-theme .navbar-brand,
+    html.dark-theme .navbar-brand:hover {
+      color: #e8e8e8;
+    }
+
     html.dark-theme .modal-content {
       background-color: #1e1e1e;
       color: #e8e8e8;
@@ -104,8 +109,10 @@
 
 <body>
   <nav class="navbar navbar-light border-bottom justify-content-between">
-    <!-- <a class="navbar-brand">Integrle</a> -->
-    <div></div>
+    <a class="navbar-brand d-flex align-items-center mb-0 py-0" href="./">
+      <img src="./favicon.png" width="28" height="28" alt="Integrle">
+      <span class="d-none d-md-inline ml-2">Integrle - Integral Wordle</span>
+    </a>
     <!-- <form class="form-inline">
         <input class="form-control mr-sm-2" type="search" placeholder="Search" aria-label="Search">
         <button class="btn btn-outline-success my-2 my-sm-0" type="submit">Statistics</button>
@@ -117,7 +124,7 @@
         <!-- <button type="button" class="btn btn-outline-dark" data-toggle="modal" data-target="#exampleModalScrollable">
             Launch demo modal
           </button> -->
-        <button class="btn btn-outline-primary my-2 my-sm-0" data-toggle="modal"
+        <button class="btn btn-outline-primary" data-toggle="modal"
           data-target="#howToPlayModalScrollable">How to play</button>
 
         <!-- Modal -->
@@ -158,7 +165,7 @@
 
 
       <div id='statisticsModalScrollableContainer' class='mr-2'>
-        <button class="btn btn-outline-primary my-2 my-sm-0" data-toggle="modal"
+        <button class="btn btn-outline-primary" data-toggle="modal"
           data-target="#statisticsModalScrollable">Stats</button>
 
         <!-- Modal -->
@@ -184,7 +191,7 @@
 
 
       <div id='settingsModalScrollableContainer'>
-        <button class="btn btn-outline-primary my-2 my-sm-0" data-toggle="modal"
+        <button class="btn btn-outline-primary" data-toggle="modal"
           data-target="#settingsModalScrollable">Settings</button>
 
         <!-- Modal -->
