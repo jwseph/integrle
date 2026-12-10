@@ -206,7 +206,8 @@
       if (date == null) date = new Date();
       return new Date(date).toLocaleDateString('en-CA');
     }
-    function getRepeatIntegrand() {
+    function getRepeatIntegrand(dateStr) {
+      if (dateStr == null) dateStr = getYYYYMMDD();
       const INTEGRANDS = [
         String.raw`\sqrt{e^{x}}`,
         String.raw`\left(x+1\right)^2`,
@@ -240,12 +241,14 @@
         String.raw`\frac{x^3}{1+x^4}`,
         String.raw`\frac{x^3}{1+x^2}`,
       ];
-      const INTEGRAND_POS = (new Date(getYYYYMMDD()) - new Date('2025-02-12')) / 1000 / 60 / 60 / 24 % INTEGRANDS.length;
+      const INTEGRAND_POS = (new Date(dateStr) - new Date('2025-02-12')) / 1000 / 60 / 60 / 24 % INTEGRANDS.length;
       return INTEGRANDS[INTEGRAND_POS];
     }
-    function getTodaysIntegrand() {
-      if (new Date() < new Date('Oct 26 2026')) {
-        return getRepeatIntegrand();
+    function getTodaysIntegrand(dateStr) {
+      if (dateStr == null) dateStr = getYYYYMMDD();
+      const targetDate = new Date(dateStr + 'T00:00:00');
+      if (targetDate < new Date('Oct 26 2026')) {
+        return getRepeatIntegrand(dateStr);
       }
       const INTEGRANDS = {
         "2026-10-26": [String.raw`\frac{e^{-\sqrt{x}}}{\sqrt{x}}`], // 2025-10-28
@@ -588,12 +591,12 @@
       const DATE_KEYS = Object.keys(INTEGRANDS);
       const FIRST_INVALID_DAY = new Date(DATE_KEYS[DATE_KEYS.length - 1] + 'T00:00:00');  // local timezone midnight
       FIRST_INVALID_DAY.setDate(FIRST_INVALID_DAY.getDate() + 1);
-      if (new Date() < FIRST_INVALID_DAY) {
-        return INTEGRANDS[getYYYYMMDD()][0];
+      if (targetDate < FIRST_INVALID_DAY) {
+        return INTEGRANDS[dateStr][0];
       }
       // Out of integrals
       alert('Out of integrals! Please ask the developer to add more integrals!');
-      return getRepeatIntegrand();
+      return getRepeatIntegrand(dateStr);
     }
     // # IMPORTANT
     // # How to add more integrands
@@ -668,25 +671,61 @@
     }
 
     const today = getYYYYMMDD();
+    let activeDay = today;
+    let suppressModalOnMatch = false;
+
+    function saveExpressionsForDay(day, expressions) {
+      const byDay = JSON.parse(localStorage.getItem('expressionsByDay')) || {};
+      byDay[day] = expressions;
+      localStorage.setItem('expressionsByDay', JSON.stringify(byDay));
+      if (day === today) {
+        localStorage.setItem('expressions', JSON.stringify(expressions));
+        localStorage.setItem('expressionsDay', today);
+      }
+    }
+
+    function getExpressionsForDay(day) {
+      const byDay = JSON.parse(localStorage.getItem('expressionsByDay')) || {};
+      if (byDay[day]) return byDay[day];
+      if (day === today && localStorage.getItem('expressionsDay') === today) {
+        return JSON.parse(localStorage.getItem('expressions')) || null;
+      }
+      return null;
+    }
 
     var elt = document.getElementById('calculator');
     var calculator = Desmos.GraphingCalculator(elt);
-    calculator.setExpression({ type: 'text', id: 'instructions', text: 'Enter your answer within the () below to check if you are correct.' });
-    calculator.setExpression({ id: 'actual', latex: 'f(x)=' + getSafeExpression(INTEGRAND), secret: true });
-    calculator.setExpression({ id: 'user', latex: String.raw`g(x)=\frac{d}{dx}\left(\right)` });
+
+    function loadDay(day) {
+      activeDay = day;
+      suppressModalOnMatch = day !== today && isDayInLocalStorage(day);
+      const integrand = getTodaysIntegrand(day);
+      const header = day === today ? '' : `<div class="d-flex justify-content-center align-items-center mb-1"><span class="text-muted mr-2" style="font-size: .875rem;">${day}</span><button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadDay(today)">Back to today</button></div>`;
+      $('#integrand').html(header + '\\[ \\LARGE{ \\int ' + integrand + ' \\ dx}\\]');
+      if (window.MathJax && MathJax.typesetPromise) {
+        MathJax.typesetPromise([document.getElementById('integrand')]);
+      }
+      equivalent = false;
+      calculator.setBlank();
+      const saved = getExpressionsForDay(day);
+      if (saved) {
+        calculator.setExpressions(saved);
+      } else {
+        calculator.setExpression({ type: 'text', id: 'instructions', text: 'Enter your answer within the () below to check if you are correct.' });
+        calculator.setExpression({ id: 'actual', latex: 'f(x)=' + getSafeExpression(integrand), secret: true });
+        calculator.setExpression({ id: 'user', latex: String.raw`g(x)=\frac{d}{dx}\left(\right)` });
+      }
+    }
 
     let equivalent = false;
     calculator.observeEvent('change', function (eventName, event) {
       if (!equivalent) return;
       setTimeout(() => {
         if (!equivalent) return;
-        localStorage.setItem('expressions', JSON.stringify(calculator.getExpressions()));
-        localStorage.setItem('expressionsDay', today)
+        saveExpressionsForDay(activeDay, calculator.getExpressions());
       }, 0);
     });
-    if (localStorage.getItem('expressionsDay') == today) {
-      calculator.setExpressions(JSON.parse(localStorage.getItem('expressions')) || [])
-    }
+    loadDay(today);
 
     let fResults = [], gResults = [];
 
@@ -702,18 +741,23 @@
       checkEquivalency();
     })
 
-    function addTodayToLocalStorage() {
+    function addDayToLocalStorage(day) {
       const daysCompleted = JSON.parse(localStorage.getItem('daysCompleted')) || {};
       localStorage.setItem('daysCompleted', JSON.stringify({
         ...daysCompleted,
-        [today]: true,
+        [day]: true,
       }));
       getStatisticsArray();
     }
 
-    function isTodayInLocalStorage() {
+    function isDayInLocalStorage(day) {
       const daysCompleted = JSON.parse(localStorage.getItem('daysCompleted')) || {};
-      return !!(daysCompleted[today] ?? daysCompleted[new Date().toLocaleDateString()]);
+      if (daysCompleted[day]) return true;
+      return day === today && !!daysCompleted[new Date().toLocaleDateString()];
+    }
+
+    function isTodayInLocalStorage() {
+      return isDayInLocalStorage(today);
     }
 
     function getStatisticsArray() {
@@ -742,7 +786,7 @@
             `)
         }
         $el.append(`
-            <div class='badge ${completed ? "badge-success" : "badge-secondary"}'>${day}</div>
+            <button type="button" class='badge border-0 ${completed ? "badge-success" : "badge-secondary"}' style='cursor: pointer;' data-day='${day}'>${day}</button>
           `)
       }
       if (!statistics.length) {
@@ -776,19 +820,25 @@
       if (res && cnt > 0 && fngDomain / fDomain > 0.9) {
         console.log(`equivalent ${res} ${cnt}`);
         equivalent = true;
-        localStorage.setItem('expressions', JSON.stringify(calculator.getExpressions()));
-        localStorage.setItem('expressionsDay', today)
-        addTodayToLocalStorage();
-        setTimeout(() => {
-          $("#statisticsModalScrollableContainer").find('button').click();
-        }, 20);
+        saveExpressionsForDay(activeDay, calculator.getExpressions());
+        addDayToLocalStorage(activeDay);
+        if (!suppressModalOnMatch) {
+          setTimeout(() => {
+            $('#statisticsModalScrollable').modal('show');
+          }, 20);
+        }
       }
     }
 
+    $('#statisticsContent').on('click', '[data-day]', function () {
+      $('#statisticsModalScrollable').modal('hide');
+      loadDay($(this).data('day'));
+    });
+
     isTodayInLocalStorage() ? (
-      $('#statisticsModalScrollableContainer').find('button').click()
+      $('#statisticsModalScrollable').modal('show')
     ) : (
-      $('#howToPlayModalScrollableContainer').find('button').click()
+      $('#howToPlayModalScrollable').modal('show')
     );
 
     $('#darkThemeSwitch').on('change', function () {
