@@ -61,38 +61,44 @@
       }
     }
 
-    body.dark-theme {
+    html.dark-theme,
+    html.dark-theme body {
       background-color: #121212;
       color: #e8e8e8;
     }
 
-    body.dark-theme .navbar {
+    html.dark-theme .navbar {
       background-color: #1a1a1a;
       border-color: #333 !important;
     }
 
-    body.dark-theme .modal-content {
+    html.dark-theme .modal-content {
       background-color: #1e1e1e;
       color: #e8e8e8;
       border-color: #333;
     }
 
-    body.dark-theme .modal-header {
+    html.dark-theme .modal-header {
       border-bottom-color: #333;
     }
 
-    body.dark-theme .close {
+    html.dark-theme .close {
       color: #e8e8e8;
     }
 
-    body.dark-theme .text-muted {
+    html.dark-theme .text-muted {
       color: #aaa !important;
     }
 
-    body.dark-theme #calculator {
+    html.dark-theme #calculator {
       filter: invert(0.9) hue-rotate(180deg) brightness(0.95) contrast(1.08) saturate(1.15);
     }
   </style>
+  <script>
+    if (localStorage.getItem('darkTheme') === 'true') {
+      document.documentElement.classList.add('dark-theme');
+    }
+  </script>
 </head>
 
 <body>
@@ -889,7 +895,7 @@
     );
 
     function applyDarkTheme(isDark) {
-      $('body').toggleClass('dark-theme', isDark);
+      $('html').toggleClass('dark-theme', isDark);
       $('#darkThemeSwitch').prop('checked', isDark);
     }
 
