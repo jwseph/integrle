@@ -1,0 +1,60 @@
+{
+  "users": {
+    "$uid": {
+      "daysCompleted": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$day": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com'",
+          ".validate": "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.val() === true"
+        }
+      },
+      ".read": "auth != null && auth.uid === $uid",
+      "expressionsByDay": {
+        "$day": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com'",
+          ".validate": "newData.hasChildren(['value', 'updatedAt']) && $day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
+          "value": {
+            ".validate": "newData.isString() && newData.val().length <= 100000"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "$other": {
+            ".validate": false
+          },
+          "completed": {
+            ".validate": "newData.isBoolean()"
+          }
+        }
+      },
+      "preferences": {
+        "darkTheme": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com'",
+          ".validate": "newData.hasChildren(['value', 'updatedAt'])",
+          "value": {
+            ".validate": "newData.val() === 'true' || newData.val() === 'false'"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "howToPlaySeen": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com'",
+          ".validate": "newData.hasChildren(['value', 'updatedAt'])",
+          "value": {
+            ".validate": "newData.val() === 'true' || newData.val() === 'false'"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}

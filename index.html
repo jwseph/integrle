@@ -100,6 +100,8 @@
       filter: invert(0.9) hue-rotate(180deg) brightness(0.95) contrast(1.08) saturate(1.15);
     }
   </style>
+  <script src="./progress.js"></script>
+  <script src="./answer-format.js"></script>
   <script>
     if (localStorage.getItem('darkTheme') === 'true') {
       document.documentElement.classList.add('dark-theme');
@@ -146,14 +148,14 @@
                     \int 2x+5 \ dx = \boxed{ x^2 + 5x + C }
                     \]
                   </li>
-                  <li>
-                    Enter your answer within the parentheses.
+                  <li id="answerEntryGuide">
+                    Enter your antiderivative after F(x)=.
                     \[
-                    g(x) = \frac{d}{dx} \left(\boxed{ x^2 + 5x + C }\right)
+                    F(x) = \boxed{ x^2 + 5x }
                     \]
                   </li>
                   <li>
-                    The graphs will match if you're correct.
+                    The integrand and the derivative of your answer will match if you're correct.
                   </li>
                 </ol>
               </div>
@@ -206,6 +208,9 @@
                 </button>
               </div>
               <div class="modal-body" id='settingsContent'>
+                <button type="button" class="btn btn-primary mb-3" id="googleSignIn" disabled>Sign in with Google</button>
+                <p id="accountStatus" class="small text-muted" role="status" aria-live="polite" hidden></p>
+
 
                 <div class="custom-control custom-switch">
                   <input type="checkbox" class="custom-control-input" id="darkThemeSwitch">
@@ -733,23 +738,25 @@
 
     const today = getYYYYMMDD();
     let activeDay = today;
+    window.integrleActiveDay = () => activeDay;
     let suppressModalOnMatch = false;
 
     function saveExpressionsForDay(day, expressions) {
-      const byDay = JSON.parse(localStorage.getItem('expressionsByDay')) || {};
+      const byDay = JSON.parse(localStorage.getItem(integrleProgress.key('expressionsByDay'))) || {};
       byDay[day] = expressions;
-      localStorage.setItem('expressionsByDay', JSON.stringify(byDay));
+      localStorage.setItem(integrleProgress.key('expressionsByDay'), JSON.stringify(byDay));
+      integrleProgress.saveRecord(`expressionsByDay/${day}`, expressions);
       if (day === today) {
-        localStorage.setItem('expressions', JSON.stringify(expressions));
-        localStorage.setItem('expressionsDay', today);
+        localStorage.setItem(integrleProgress.key('expressions'), JSON.stringify(expressions));
+        localStorage.setItem(integrleProgress.key('expressionsDay'), today);
       }
     }
 
     function getExpressionsForDay(day) {
-      const byDay = JSON.parse(localStorage.getItem('expressionsByDay')) || {};
+      const byDay = JSON.parse(localStorage.getItem(integrleProgress.key('expressionsByDay'))) || {};
       if (byDay[day]) return byDay[day];
-      if (day === today && localStorage.getItem('expressionsDay') === today) {
-        return JSON.parse(localStorage.getItem('expressions')) || null;
+      if (day === today && localStorage.getItem(integrleProgress.key('expressionsDay')) === today) {
+        return JSON.parse(localStorage.getItem(integrleProgress.key('expressions'))) || null;
       }
       return null;
     }
@@ -758,61 +765,73 @@
     var calculator = Desmos.GraphingCalculator(elt);
 
     function loadDay(day) {
+      f?.unobserve('listValue');
+      g?.unobserve('listValue');
       activeDay = day;
       suppressModalOnMatch = day !== today && isDayInLocalStorage(day);
       const integrand = getTodaysIntegrand(day);
+      const modern = integrleAnswerFormat.usesAntiderivative(day);
+      const guide = document.getElementById('answerEntryGuide');
+      if (window.MathJax?.typesetClear) MathJax.typesetClear([guide]);
+      guide.innerHTML = modern
+        ? 'Enter your antiderivative after F(x)=. \\[ F(x) = \\boxed{x^2 + 5x} \\]'
+        : 'Enter your answer within the parentheses. \\[ g(x) = \\frac{d}{dx}\\left(\\boxed{x^2 + 5x}\\right) \\]';
       const header = day === today ? '' : `<div class="d-flex justify-content-center align-items-center mb-1"><span class="text-muted mr-2" style="font-size: .875rem;">${day}</span><button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadDay(today)">Back to today</button></div>`;
       $('#integrand').html(header + '\\[ \\LARGE{ \\int ' + integrand + ' \\ dx}\\]');
       if (window.MathJax && MathJax.typesetPromise) {
-        MathJax.typesetPromise([document.getElementById('integrand')]);
+        MathJax.typesetPromise([document.getElementById('integrand'), guide]);
       }
       equivalent = false;
+      fResults = [];
+      gResults = [];
       calculator.setBlank();
       const saved = getExpressionsForDay(day);
       if (saved) {
-        calculator.setExpressions(saved);
-      } else {
-        calculator.setExpression({ type: 'text', id: 'instructions', text: 'Enter your answer within the () below to check if you are correct.' });
-        calculator.setExpression({ id: 'actual', latex: 'f(x)=' + getSafeExpression(integrand), secret: true });
-        calculator.setExpression({ id: 'user', latex: String.raw`g(x)=\frac{d}{dx}\left(\right)` });
+        if (Array.isArray(saved)) calculator.setExpressions(saved);
+        else calculator.setState(saved);
       }
+      calculator.setExpressions(integrleAnswerFormat.expressions(day, calculator.getExpressions(), getSafeExpression(integrand)));
+      observeAnswer();
     }
 
     let equivalent = false;
+    let fResults = [], gResults = [];
+    let f, g;
     calculator.observeEvent('change', function (eventName, event) {
-      if (!equivalent) return;
-      setTimeout(() => {
-        if (!equivalent) return;
-        saveExpressionsForDay(activeDay, calculator.getExpressions());
-      }, 0);
+      if (event.isUserInitiated) {
+        saveExpressionsForDay(activeDay, calculator.getState());
+      }
     });
     loadDay(today);
 
-    let fResults = [], gResults = [];
-
-    let f = calculator.HelperExpression({ latex: 'f([-10,-9.9...10])' });
-    f.observe('listValue', function () {
-      fResults = f.listValue || [];
-      checkEquivalency();
-    });
-
-    let g = calculator.HelperExpression({ latex: 'g([-10,-9.9...10])' });
-    g.observe('listValue', function () {
-      gResults = g.listValue || [];
-      checkEquivalency();
-    })
+    function observeAnswer() {
+      // Fresh helpers evaluate even when restoring an unchanged calculator state.
+      const currentF = calculator.HelperExpression({ latex: 'f([-10,-9.9...10])' });
+      const currentG = calculator.HelperExpression({ latex: 'g([-10,-9.9...10])' });
+      f = currentF;
+      g = currentG;
+      function checkCurrentAnswer() {
+        if (f !== currentF || g !== currentG) return;
+        fResults = currentF.listValue || [];
+        gResults = currentG.listValue || [];
+        checkEquivalency();
+      }
+      f.observe('listValue', checkCurrentAnswer);
+      g.observe('listValue', checkCurrentAnswer);
+      checkCurrentAnswer();
+    }
 
     function addDayToLocalStorage(day) {
-      const daysCompleted = JSON.parse(localStorage.getItem('daysCompleted')) || {};
-      localStorage.setItem('daysCompleted', JSON.stringify({
+      const daysCompleted = integrleProgress.read('daysCompleted');
+      integrleProgress.write('daysCompleted', {
         ...daysCompleted,
         [day]: true,
-      }));
+      });
       getStatisticsArray();
     }
 
     function isDayInLocalStorage(day) {
-      const daysCompleted = JSON.parse(localStorage.getItem('daysCompleted')) || {};
+      const daysCompleted = integrleProgress.read('daysCompleted');
       if (daysCompleted[day]) return true;
       return day === today && !!daysCompleted[new Date().toLocaleDateString()];
     }
@@ -822,7 +841,7 @@
     }
 
     function getStatisticsArray() {
-      const daysCompleted = JSON.parse(localStorage.getItem('daysCompleted')) || {};
+      const daysCompleted = integrleProgress.read('daysCompleted');
       const statistics = [];
       for (let i = 0; i < 365 * 10; i++) {
         let day = new Date();
@@ -881,7 +900,7 @@
       if (res && cnt > 0 && fngDomain / fDomain > 0.9) {
         console.log(`equivalent ${res} ${cnt}`);
         equivalent = true;
-        saveExpressionsForDay(activeDay, calculator.getExpressions());
+        saveExpressionsForDay(activeDay, calculator.getState());
         addDayToLocalStorage(activeDay);
         if (!suppressModalOnMatch) {
           setTimeout(() => {
@@ -896,11 +915,20 @@
       loadDay($(this).data('day'));
     });
 
-    isTodayInLocalStorage() ? (
-      $('#statisticsModalScrollable').modal('show')
-    ) : (
-      $('#howToPlayModalScrollable').modal('show')
-    );
+    let autoHelpShown = false;
+    window.integrleDismissAutoHelp = () => {
+      if (autoHelpShown) $('#howToPlayModalScrollable').modal('hide');
+      autoHelpShown = false;
+    };
+    $('[data-target="#howToPlayModalScrollable"]').on('click', () => { autoHelpShown = false; });
+    if (isTodayInLocalStorage()) {
+      $('#statisticsModalScrollable').modal('show');
+    } else if (localStorage.getItem('integrle:howToPlaySeen') !== 'true') {
+      $('#howToPlayModalScrollable').modal('show');
+      autoHelpShown = true;
+      localStorage.setItem('integrle:howToPlaySeen', 'true');
+      integrleProgress.saveRecord('preferences/howToPlaySeen', true);
+    }
 
     function applyDarkTheme(isDark) {
       $('html').toggleClass('dark-theme', isDark);
@@ -908,7 +936,8 @@
     }
 
     $('#darkThemeSwitch').on('change', function () {
-      localStorage.setItem('darkTheme', this.checked);
+      localStorage.setItem(integrleProgress.key('darkTheme'), this.checked);
+      integrleProgress.saveRecord('preferences/darkTheme', this.checked);
       applyDarkTheme(this.checked);
     });
     applyDarkTheme(localStorage.getItem('darkTheme') === 'true');
@@ -916,6 +945,13 @@
 
   </script>
 
+  <script type="module">
+    import('./account.js').catch(() => {
+      document.getElementById('googleSignIn').textContent = 'Sign-in unavailable';
+      document.getElementById('accountStatus').hidden = false;
+      document.getElementById('accountStatus').textContent = location.protocol === 'file:' ? 'Open localhost:8010 to sign in.' : 'Reload to retry.';
+    });
+  </script>
 </body>
 
 </html>
