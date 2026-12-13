@@ -795,10 +795,17 @@
     }
 
     var elt = document.getElementById('calculator');
+    let editingDay = null;
+    window.integrleEditingDay = () => editingDay;
+    // Mark input before Desmos posts its asynchronous change notification.
+    for (const event of ['beforeinput', 'keydown', 'pointerdown']) {
+      elt.addEventListener(event, () => { editingDay = activeDay; }, true);
+    }
     var calculator = Desmos.GraphingCalculator(elt);
     const blankCalculatorState = calculator.getState();
 
     function loadDay(day) {
+      editingDay = null;
       const loadingToken = integrleLoading.begin();
       f?.unobserve('listValue');
       g?.unobserve('listValue');
@@ -840,7 +847,8 @@
     let fResults = [], gResults = [];
     let f, g;
     calculator.observeEvent('change', function (eventName, event) {
-      if (event.isUserInitiated) {
+      if (event?.isUserInitiated || editingDay === activeDay) {
+        editingDay = activeDay;
         saveExpressionsForDay(activeDay, calculator.getState());
       }
     });
@@ -1002,7 +1010,7 @@
 
   <script src="./data-backup.js?v=20261213-1"></script>
   <script type="module">
-    import('./account.js?v=20261213-2').catch(() => {
+    import('./account.js?v=20261213-4').catch(() => {
       integrleLoading.accountReady();
       document.getElementById('googleSignIn').textContent = 'Sign-in unavailable';
       document.getElementById('accountStatus').hidden = false;

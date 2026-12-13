@@ -72,6 +72,22 @@ function setup() {
   };
 }
 
+test('a cloud read finishing during input cannot reset the live editor', async () => {
+  const h = setup();
+  const resume = h.pause();
+  h.records['integrle/users/alice/expressionsByDay/' + h.day] = {
+    value: JSON.stringify([{ id: 'user', latex: 'F(x)=x' }]), updatedAt: 1
+  };
+  h.select('alice');
+  let resets = 0;
+  h.context.loadDay = () => { resets++; };
+  h.context.integrleEditingDay = () => h.day;
+  resume();
+  await tick();
+  assert.equal(resets, 0);
+  assert.equal(h.context.integrleProgress.read('expressionsByDay')[h.day][0].latex, 'F(x)=x');
+});
+
 test('guest progress merges automatically on sign-in', async () => {
   const h = setup();
   const progress = h.context.integrleProgress;

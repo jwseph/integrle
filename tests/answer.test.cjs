@@ -39,7 +39,7 @@ test('restoring the same integral rechecks matching samples and ignores old obse
     }
   };
   const context = {
-    document: { getElementById() { return {}; } }, Desmos: { GraphingCalculator: () => calculator, Styles: { DASHED: 'DASHED', SOLID: 'SOLID' } },
+    document: { getElementById() { return { addEventListener() {} }; } }, Desmos: { GraphingCalculator: () => calculator, Styles: { DASHED: 'DASHED', SOLID: 'SOLID' } },
     today: '2026-12-13', activeDay: '2026-12-13', suppressModalOnMatch: false,
     integrleLoading: { begin() {}, finish() {}, fail() {} },
     getTodaysIntegrand: () => 'x', getSafeExpression: value => value,

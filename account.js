@@ -49,7 +49,8 @@ function applyRecords(records, reload = true) {
   }
   localStorage.setItem(progress.key('expressionsByDay'), JSON.stringify(expressions));
   const after = JSON.stringify(expressions[window.integrleActiveDay()] || null);
-  if (reload && before !== after) window.loadDay(window.integrleActiveDay());
+  const day = window.integrleActiveDay();
+  if (reload && before !== after && window.integrleEditingDay?.() !== day) window.loadDay(day);
 }
 
 function refresh() {
@@ -156,7 +157,8 @@ onAuthStateChanged(auth, async nextUser => {
   refresh();
   // Clear the previous account's calculator state when switching accounts.
   const after = JSON.stringify(progress.read('expressionsByDay')[window.integrleActiveDay()] || null);
-  if (previousUid !== (user?.uid || null) || before !== after) window.loadDay(window.integrleActiveDay());
+  const day = window.integrleActiveDay();
+  if (previousUid !== (user?.uid || null) || (before !== after && window.integrleEditingDay?.() !== day)) window.loadDay(day);
   await sync();
   if (!user) window.integrleLoading?.accountReady();
 });
