@@ -9,6 +9,7 @@ test('restoring the same integral rechecks matching samples and ignores old obse
   const check = html.slice(html.indexOf('    function checkEquivalency()'), html.indexOf("    $('#statisticsContent').on"));
   const helpers = [];
   let accepted = 0;
+  let popups = 0;
   let correct = true;
   const calculator = {
     setBlank() {},
@@ -45,7 +46,7 @@ test('restoring the same integral rechecks matching samples and ignores old obse
     getTodaysIntegrand: () => 'x', getSafeExpression: value => value,
     getExpressionsForDay: () => ({ expressions: { list: [] } }), isDayInLocalStorage: () => false,
     saveExpressionsForDay() {}, addDayToLocalStorage() { accepted++; },
-    $: () => ({ html() {}, modal() {} }), setTimeout() {}, console: { log() {} }
+    $: () => ({ html() {}, modal() { popups++; } }), setTimeout() {}, console: { log() {} }
   };
   context.window = context;
   vm.createContext(context);
@@ -54,12 +55,23 @@ test('restoring the same integral rechecks matching samples and ignores old obse
   assert.equal(accepted, 1);
   context.loadDay('2026-12-13');
   assert.equal(accepted, 2, 'unchanged restored answers are accepted');
+  assert.equal(popups, 0, 'restoring the answer does not celebrate');
   assert.equal(helpers[0].detached, true);
   correct = false;
   context.loadDay('2026-12-13');
   assert.equal(accepted, 2, 'wrong answers remain rejected');
   helpers[0].callback();
   assert.equal(accepted, 2, 'callbacks from previous loads cannot accept a stale answer');
+  vm.runInContext('editingDay = activeDay', context);
+  const derivative = helpers.at(-1);
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    derivative.listValue = [];
+    derivative.callback();
+    derivative.listValue = [1, 2, 3];
+    derivative.callback();
+    derivative.callback();
+    assert.equal(popups, attempt, 'each new match celebrates exactly once');
+  }
 });
 
 function format() {

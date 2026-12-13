@@ -772,7 +772,6 @@
     const today = getYYYYMMDD();
     let activeDay = today;
     window.integrleActiveDay = () => activeDay;
-    let suppressModalOnMatch = false;
 
     function saveExpressionsForDay(day, expressions) {
       const byDay = JSON.parse(localStorage.getItem(integrleProgress.key('expressionsByDay'))) || {};
@@ -810,7 +809,6 @@
       f?.unobserve('listValue');
       g?.unobserve('listValue');
       activeDay = day;
-      suppressModalOnMatch = isDayInLocalStorage(day);
       const integrand = getTodaysIntegrand(day);
       const modern = integrleAnswerFormat.usesAntiderivative(day);
       const guide = document.getElementById('answerEntryGuide');
@@ -939,6 +937,7 @@
     getStatisticsArray();
 
     function checkEquivalency() {
+      const wasEquivalent = equivalent;
       equivalent = false;
       if (!fResults.length || fResults.length !== gResults.length) return;
       let res = true;
@@ -962,13 +961,11 @@
       if (res && cnt > 0 && fngDomain / fDomain > 0.9) {
         console.log(`equivalent ${res} ${cnt}`);
         equivalent = true;
+        if (wasEquivalent) return;
         saveExpressionsForDay(activeDay, calculator.getState());
         addDayToLocalStorage(activeDay);
-        if (!suppressModalOnMatch) {
-          suppressModalOnMatch = true;
-          setTimeout(() => {
-            $('#statisticsModalScrollable').modal('show');
-          }, 20);
+        if (editingDay === activeDay) {
+          $('#statisticsModalScrollable').modal('show');
         }
       }
     }
