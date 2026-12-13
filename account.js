@@ -30,7 +30,7 @@ function newer(a, b) {
   if (!!a.completed !== !!b.completed) return a.completed ? a : b;
   return a.updatedAt > b.updatedAt || (a.updatedAt === b.updatedAt && a.value >= b.value) ? a : b;
 }
-function applyRecords(records) {
+function applyRecords(records, reload = true) {
   const before = JSON.stringify(progress.read('expressionsByDay')[window.integrleActiveDay()] || null);
   const expressions = progress.read('expressionsByDay');
   for (const [path, record] of Object.entries(records)) {
@@ -49,7 +49,7 @@ function applyRecords(records) {
   }
   localStorage.setItem(progress.key('expressionsByDay'), JSON.stringify(expressions));
   const after = JSON.stringify(expressions[window.integrleActiveDay()] || null);
-  if (before !== after) window.loadDay(window.integrleActiveDay());
+  if (reload && before !== after) window.loadDay(window.integrleActiveDay());
 }
 
 function refresh() {
@@ -74,12 +74,16 @@ async function sync() {
     const missing = Object.fromEntries(Object.entries(local).filter(([day]) => !remote[day]));
     localStorage.setItem(progress.key('daysCompleted'), JSON.stringify({ ...remote, ...local }));
     refresh();
-    if (Object.keys(missing).length) await update(daysRef, missing);
-    if (current !== generation) return;
     const remoteRecords = {};
     for (const group of ['expressionsByDay', 'preferences']) {
       for (const [name, record] of Object.entries(remoteData[group] || {})) remoteRecords[`${group}/${name}`] = group === 'expressionsByDay' && remote[name] ? { ...record, completed: true } : record;
     }
+    const merged = { ...records };
+    for (const [path, record] of Object.entries(remoteRecords)) merged[path] = newer(merged[path], record);
+    localStorage.setItem(progress.key('syncRecords'), JSON.stringify(merged));
+    applyRecords(merged);
+    if (Object.keys(missing).length) await update(daysRef, missing);
+    if (current !== generation) return;
     for (const path of new Set([...Object.keys(records), ...Object.keys(remoteRecords)])) {
       if (current !== generation) return;
       const localRecord = records[path];
@@ -102,6 +106,7 @@ async function sync() {
   } finally {
     syncing = false;
     if (again) { again = false; void sync(); }
+    else if (current === generation) window.integrleLoading?.accountReady();
   }
 }
 
@@ -134,7 +139,9 @@ function mergeGuestProgress() {
   progress.write('daysCompleted', { ...accountDays, ...guestDays });
 }
 
-onAuthStateChanged(auth, nextUser => {
+onAuthStateChanged(auth, async nextUser => {
+  const previousUid = progress.currentUser?.() || null;
+  const before = JSON.stringify(progress.read('expressionsByDay')[window.integrleActiveDay()] || null);
   progress.migrate();
   generation++;
   user = nextUser;
@@ -145,11 +152,13 @@ onAuthStateChanged(auth, nextUser => {
   button.title = user?.email || '';
   message();
   window.applyDarkTheme(localStorage.getItem(progress.key('darkTheme')) === 'true');
-  applyRecords(progress.migrate());
+  applyRecords(progress.migrate(), false);
   refresh();
   // Clear the previous account's calculator state when switching accounts.
-  window.loadDay(window.integrleActiveDay());
-  void sync();
+  const after = JSON.stringify(progress.read('expressionsByDay')[window.integrleActiveDay()] || null);
+  if (previousUid !== (user?.uid || null) || before !== after) window.loadDay(window.integrleActiveDay());
+  await sync();
+  if (!user) window.integrleLoading?.accountReady();
 });
 
 window.addEventListener('integrle-progress', () => {

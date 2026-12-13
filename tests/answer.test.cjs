@@ -11,7 +11,23 @@ test('restoring the same integral rechecks matching samples and ignores old obse
   let accepted = 0;
   let correct = true;
   const calculator = {
-    setBlank() {}, setExpressions() {}, setState() {}, setExpression() {}, observeEvent() {}, getState() { return {}; }, getExpressions() { return []; },
+    setBlank() {},
+    setExpressions(expressions) {
+      for (const expression of expressions) {
+        assert.equal(typeof expression.id, 'string');
+        assert.equal(typeof expression.type, 'string');
+      }
+    },
+    setState(state) {
+      assert.equal(state.version, 11);
+      assert.equal(state.graph.xAxisArrows, 'NONE');
+      assert.equal(state.expressions.list.length, 0, 'API expressions must not be passed through setState');
+      for (const expression of state.expressions.list) {
+        if (expression.lineWidth !== undefined) assert.equal(typeof expression.lineWidth, 'string');
+      }
+    },
+    setExpression() {}, observeEvent() {},
+    getState() { return { version: 11, graph: { xAxisArrows: 'NONE' }, expressions: { list: [] } }; }, getExpressions() { return []; },
     HelperExpression({ latex }) {
       const helper = {
         listValue: latex.startsWith('f') || correct ? [1, 2, 3] : [2, 3, 4],
@@ -25,6 +41,7 @@ test('restoring the same integral rechecks matching samples and ignores old obse
   const context = {
     document: { getElementById() { return {}; } }, Desmos: { GraphingCalculator: () => calculator, Styles: { DASHED: 'DASHED', SOLID: 'SOLID' } },
     today: '2026-12-13', activeDay: '2026-12-13', suppressModalOnMatch: false,
+    integrleLoading: { begin() {}, finish() {}, fail() {} },
     getTodaysIntegrand: () => 'x', getSafeExpression: value => value,
     getExpressionsForDay: () => ({ expressions: { list: [] } }), isDayInLocalStorage: () => false,
     saveExpressionsForDay() {}, addDayToLocalStorage() { accepted++; },

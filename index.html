@@ -28,12 +28,8 @@
   }
   </script>
 
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
-  <script id="MathJax-script" async="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.3.1/dist/js/bootstrap.min.js"></script>
 
   <!-- <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css"> -->
   <!-- <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script> -->
@@ -54,6 +50,29 @@
       width: 100%;
       flex: 1;
       min-height: 0;
+    }
+
+    #problemLoading {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity .15s linear, visibility 0s linear .15s;
+    }
+
+    #problemLoading.show { opacity: 1; visibility: visible; transition-delay: 0s; }
+
+    #problemLoading[hidden], #problemLoading [hidden] { display: none; }
+    #loadingIcon { width: 52px; height: 52px; animation: loading-spin 1.2s linear infinite; }
+    @keyframes loading-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      #loadingIcon { animation: none; }
+      #problemLoading { transition: none; }
     }
 
     @media (max-width: 768px) {
@@ -100,8 +119,8 @@
       filter: invert(0.9) hue-rotate(180deg) brightness(0.95) contrast(1.08) saturate(1.15);
     }
   </style>
-  <script src="./progress.js"></script>
-  <script src="./answer-format.js"></script>
+  <script src="./progress.js?v=20261213-2"></script>
+  <script src="./answer-format.js?v=20261213-2"></script>
   <script>
     if (localStorage.getItem('darkTheme') === 'true') {
       document.documentElement.classList.add('dark-theme');
@@ -110,6 +129,11 @@
 </head>
 
 <body>
+  <div id="problemLoading" role="status" aria-label="Loading problem" aria-live="polite">
+    <img id="loadingIcon" src="./favicon.png" width="52" height="52" alt="">
+    <button id="loadingRetry" type="button" class="btn btn-light" hidden>Couldn't load. Retry</button>
+  </div>
+  <script src="./loading.js?v=20261213-3"></script>
   <nav class="navbar navbar-light border-bottom justify-content-between">
     <a class="navbar-brand d-flex align-items-center mb-0 py-0" href="./">
       <img src="./favicon.png" width="28" height="28" alt="Integrle">
@@ -212,7 +236,13 @@
                 <p id="accountStatus" class="small text-muted" role="status" aria-live="polite" hidden></p>
 
 
-                <div class="custom-control custom-switch">
+                <div>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" id="exportData">Export data</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" id="importData">Import data</button>
+                  <input type="file" id="importDataFile" accept=".json,application/json" hidden>
+                  <p id="backupStatus" class="small text-muted mt-2 mb-0" role="status" hidden></p>
+                </div>
+                <div class="custom-control custom-switch mt-3">
                   <input type="checkbox" class="custom-control-input" id="darkThemeSwitch">
                   <label class="custom-control-label" for="darkThemeSwitch">Dark theme</label>
                 </div>
@@ -238,6 +268,9 @@
 
 
 
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
+  <script id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.3.1/dist/js/bootstrap.min.js"></script>
   <script src="https://www.desmos.com/api/v1.10/calculator.js?apiKey=dcb31709b452b1cf9dc26972add0fda6"></script>
   <script>
     // # IMPORTANT
@@ -763,12 +796,14 @@
 
     var elt = document.getElementById('calculator');
     var calculator = Desmos.GraphingCalculator(elt);
+    const blankCalculatorState = calculator.getState();
 
     function loadDay(day) {
+      const loadingToken = integrleLoading.begin();
       f?.unobserve('listValue');
       g?.unobserve('listValue');
       activeDay = day;
-      suppressModalOnMatch = day !== today && isDayInLocalStorage(day);
+      suppressModalOnMatch = isDayInLocalStorage(day);
       const integrand = getTodaysIntegrand(day);
       const modern = integrleAnswerFormat.usesAntiderivative(day);
       const guide = document.getElementById('answerEntryGuide');
@@ -778,20 +813,27 @@
         : 'Enter your answer within the parentheses. \\[ g(x) = \\frac{d}{dx}\\left(\\boxed{x^2 + 5x}\\right) \\]';
       const header = day === today ? '' : `<div class="d-flex justify-content-center align-items-center mb-1"><span class="text-muted mr-2" style="font-size: .875rem;">${day}</span><button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadDay(today)">Back to today</button></div>`;
       $('#integrand').html(header + '\\[ \\LARGE{ \\int ' + integrand + ' \\ dx}\\]');
-      if (window.MathJax && MathJax.typesetPromise) {
-        MathJax.typesetPromise([document.getElementById('integrand'), guide]);
-      }
+      const mathReady = Promise.resolve(window.MathJax?.startup?.promise).then(() => {
+        return window.MathJax?.typesetPromise?.([document.getElementById('integrand'), guide]);
+      });
       equivalent = false;
       fResults = [];
       gResults = [];
-      calculator.setBlank();
       const saved = getExpressionsForDay(day);
-      if (saved) {
-        if (Array.isArray(saved)) calculator.setExpressions(saved);
-        else calculator.setState(saved);
-      }
-      calculator.setExpressions(integrleAnswerFormat.expressions(day, calculator.getExpressions(), getSafeExpression(integrand)));
-      observeAnswer();
+      const state = saved && !Array.isArray(saved) ? saved : { expressions: { list: saved || [] } };
+      // setState expects Desmos's internal format. Let setExpressions normalize
+      // API expression objects (including older saved entries) before rendering.
+      calculator.setState({
+        ...blankCalculatorState,
+        ...state,
+        graph: { ...blankCalculatorState.graph, ...state.graph },
+        expressions: blankCalculatorState.expressions
+      });
+      calculator.setExpressions(integrleAnswerFormat.expressions(day, state.expressions?.list || [], getSafeExpression(integrand)));
+      Promise.all([mathReady, observeAnswer()]).then(
+        () => integrleLoading.finish(loadingToken),
+        () => integrleLoading.fail(loadingToken)
+      );
     }
 
     let equivalent = false;
@@ -805,6 +847,8 @@
     loadDay(today);
 
     function observeAnswer() {
+      let graphReady;
+      const ready = new Promise(resolve => { graphReady = resolve; });
       // Fresh helpers evaluate even when restoring an unchanged calculator state.
       const currentF = calculator.HelperExpression({ latex: 'f([-10,-9.9...10])' });
       const currentG = calculator.HelperExpression({ latex: 'g([-10,-9.9...10])' });
@@ -814,11 +858,13 @@
         if (f !== currentF || g !== currentG) return;
         fResults = currentF.listValue || [];
         gResults = currentG.listValue || [];
+        if (fResults.length) graphReady();
         checkEquivalency();
       }
       f.observe('listValue', checkCurrentAnswer);
       g.observe('listValue', checkCurrentAnswer);
       checkCurrentAnswer();
+      return ready;
     }
 
     function addDayToLocalStorage(day) {
@@ -842,12 +888,19 @@
 
     function getStatisticsArray() {
       const daysCompleted = integrleProgress.read('daysCompleted');
+      const signature = JSON.stringify(daysCompleted);
+      if (getStatisticsArray.signature === signature) return getStatisticsArray.cached;
+      getStatisticsArray.signature = signature;
       const statistics = [];
+      const completedDates = Object.keys(integrleProgress.normalize(daysCompleted)).sort();
+      const earliest = completedDates[0];
       for (let i = 0; i < 365 * 10; i++) {
+        if (!earliest) break;
         let day = new Date();
         day.setDate(day.getDate() - i);
 
         let dayString = getYYYYMMDD(day);
+        if (dayString < earliest) break;
         let legacyDayString = day.toLocaleDateString();
 
         let completed = daysCompleted[dayString] ?? daysCompleted[legacyDayString] ?? false;
@@ -872,6 +925,7 @@
       if (!statistics.length) {
         $('#statisticsContent').html('')
       }
+      getStatisticsArray.cached = statistics;
       return statistics;
     }
     getStatisticsArray();
@@ -903,6 +957,7 @@
         saveExpressionsForDay(activeDay, calculator.getState());
         addDayToLocalStorage(activeDay);
         if (!suppressModalOnMatch) {
+          suppressModalOnMatch = true;
           setTimeout(() => {
             $('#statisticsModalScrollable').modal('show');
           }, 20);
@@ -945,8 +1000,10 @@
 
   </script>
 
+  <script src="./data-backup.js?v=20261213-1"></script>
   <script type="module">
-    import('./account.js').catch(() => {
+    import('./account.js?v=20261213-2').catch(() => {
+      integrleLoading.accountReady();
       document.getElementById('googleSignIn').textContent = 'Sign-in unavailable';
       document.getElementById('accountStatus').hidden = false;
       document.getElementById('accountStatus').textContent = location.protocol === 'file:' ? 'Open localhost:8010 to sign in.' : 'Reload to retry.';

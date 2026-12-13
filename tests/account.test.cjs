@@ -86,6 +86,16 @@ test('guest progress merges automatically on sign-in', async () => {
   assert.equal(progress.read('daysCompleted')[h.day], true);
 });
 
+test('an older cached progress script does not break restored sign-in', async () => {
+  const h = setup();
+  delete h.context.integrleProgress.currentUser;
+  h.records['integrle/users/alice/daysCompleted'] = { [h.day]: true };
+  h.select('alice'); await tick();
+  assert.equal(h.elements.googleSignIn.disabled, false);
+  assert.equal(h.elements.googleSignIn.textContent, 'Sign out');
+  assert.equal(h.context.integrleProgress.read('daysCompleted')[h.day], true);
+});
+
 test('remote and local completions merge, with only missing days uploaded', async () => {
   const h = setup();
   const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);

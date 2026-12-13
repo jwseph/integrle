@@ -1,6 +1,6 @@
 // Guest keys remain unchanged; signed-in data is isolated by Firebase UID.
 window.integrleProgress = (() => {
-  let uid = null;
+  let uid = localStorage.getItem('integrle:activeUid') || null;
   const key = name => uid ? `integrle:${uid}:${name}` : name;
   function read(name) {
     try { return JSON.parse(localStorage.getItem(key(name))) || {}; }
@@ -42,6 +42,13 @@ window.integrleProgress = (() => {
   }
   function normalize(days) {
     const result = {};
+    const legacy = {};
+    for (const [day, completed] of Object.entries(days)) {
+      if (completed !== true) continue;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day)) result[day] = true;
+      else legacy[day] = true;
+    }
+    if (!Object.keys(legacy).length) return result;
     // Convert the legacy locale-formatted keys using the same dates as Stats.
     for (let i = 0; i < 365 * 10; i++) {
       const date = new Date();
@@ -53,7 +60,8 @@ window.integrleProgress = (() => {
   }
   return {
     read, write, key, normalize, saveRecord, migrate,
-    select(userId) { uid = userId; },
+    currentUser() { return uid; },
+    select(userId) { uid = userId; localStorage.setItem('integrle:activeUid', uid || ''); },
     guestDays() {
       try { return normalize(JSON.parse(localStorage.getItem('daysCompleted')) || {}); }
       catch { return {}; }
